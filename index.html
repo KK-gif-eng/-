@@ -1,0 +1,938 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f7f5ff">
+<title>えもじボード（安心ホワイトリスト版） / Emoji Board</title>
+<style>
+:root{
+  --bg:#f7f5ff;
+  --bg-top:#ebe7ff;
+  --ink:#25223a;
+  --muted:#77738e;
+  --accent:#7465e8;
+  --card:#ffffff;
+  --card-alpha:rgba(255,255,255,.85);
+  --line:#e8e4fa;
+  --selected-bg:#eeebff;
+  --secondary-bg:#efedfa;
+  --secondary-ink:#4d4676;
+  --input-bg:#faf9ff;
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,var(--bg-top) 0%,var(--bg) 58%);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-x:hidden}
+main{width:min(100%,900px);margin:auto;padding:calc(12px + env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom));position:relative;z-index:1}
+header{text-align:center;margin:2px 0 12px;position:relative}
+.top-controls{display:flex;justify-content:center;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.lang-switch{display:flex;justify-content:center;gap:4px;flex-wrap:wrap}
+.lang-btn{border:1px solid var(--line);background:var(--card);color:var(--muted);padding:5px 9px;border-radius:12px;font-size:11px;font-weight:bold;cursor:pointer}
+.lang-btn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.toggle-btn{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:5px 10px;border-radius:12px;font-size:11px;font-weight:bold;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.toggle-btn.off{background:var(--secondary-bg);color:var(--muted)}
+h1{font-size:clamp(20px,4vw,28px);margin:0 0 4px;letter-spacing:.03em}
+.sub{color:var(--muted);font-size:12px;margin:0}
+
+.display{min-height:clamp(220px,42vh,460px);background:var(--card-alpha);border:1px solid var(--line);border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;margin-bottom:14px;box-shadow:0 12px 35px rgba(0,0,0,.07);position:relative;overflow:hidden;text-align:center}
+.big-emoji{font-size:clamp(96px,30vw,210px);line-height:1.1;min-height:1.1em;display:grid;place-items:center;word-break:break-word;transition:transform .08s}
+.big-emoji.pop{transform:scale(1.12)}
+.big-label{font-size:clamp(28px,7vw,56px);font-weight:900;color:var(--ink);margin-top:8px;line-height:1.25;letter-spacing:.04em;word-break:keep-all}
+.big-label[hidden]{display:none !important}
+.hint{font-size:12px;color:var(--muted);margin-top:8px}
+
+.combo-badge{position:absolute;top:14px;right:16px;background:linear-gradient(135deg,#ff6b6b,#ff8e53);color:#fff;font-weight:900;font-size:15px;padding:6px 14px;border-radius:20px;box-shadow:0 4px 12px rgba(255,107,107,.3);opacity:0;transform:scale(0.8);transition:opacity .15s,transform .15s;pointer-events:none}
+.combo-badge.show{opacity:1;transform:scale(1)}
+
+.falling-emoji{position:fixed;top:-50px;z-index:9999;pointer-events:none;user-select:none;animation:fallDown linear forwards}
+@keyframes fallDown{
+  0%{transform:translateY(0) rotate(0deg);opacity:1}
+  85%{opacity:1}
+  100%{transform:translateY(110vh) rotate(360deg);opacity:0}
+}
+
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+@media(min-width:560px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.grid.compact-mode{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+
+.emoji-btn{min-width:0;min-height:84px;background:var(--card);border:2px solid var(--line);border-radius:16px;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;box-shadow:0 3px 8px rgba(0,0,0,.05);touch-action:manipulation;cursor:pointer;padding:8px 6px;user-select:none}
+.grid.compact-mode .emoji-btn{min-height:68px;aspect-ratio:1.4/1;border-width:1px;border-radius:14px;padding:4px}
+.emoji-btn:active{transform:scale(.94)}
+.emoji-btn.selected{border-color:var(--accent);background:var(--selected-bg);box-shadow:0 0 0 2px var(--accent)}
+.emoji{font-size:clamp(30px,7vw,44px);line-height:1.05}
+.grid.compact-mode .emoji{font-size:clamp(24px,5.5vw,36px)}
+.btn-word{font-size:clamp(15px,3.8vw,20px);font-weight:800;color:var(--ink);line-height:1.2;text-align:center;word-break:break-word}
+.num{font-size:10px;color:var(--muted)}
+
+.panel{background:var(--card-alpha);border:1px solid var(--line);border-radius:22px;padding:16px;margin-top:16px}
+.panel[hidden]{display:none !important}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+h2{font-size:16px;margin:0}
+.small{font-size:12px;color:var(--muted);margin:5px 0 0}
+
+.theme-section{background:var(--input-bg);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:16px}
+.custom-color-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--ink);font-weight:bold}
+.custom-color-row input[type="color"]{border:1px solid var(--line);border-radius:8px;width:44px;height:32px;padding:2px;background:var(--card);cursor:pointer}
+
+.edit-grid{display:grid;grid-template-columns:repeat(1,minmax(0,1fr));gap:12px}
+@media(min-width:600px){.edit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.edit-row{display:flex;align-items:center;gap:8px;background:var(--input-bg);border:1px solid var(--line);border-radius:14px;padding:10px;min-width:0}
+.edit-row label{font-size:13px;color:var(--muted);white-space:nowrap;font-weight:bold;min-width:20px}
+.select-emoji{width:76px;flex-shrink:0;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:22px;padding:6px 4px;cursor:pointer;text-align:center}
+.select-word{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:15px;font-weight:bold;padding:8px 10px;cursor:pointer}
+
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.settings-toggle{display:block;margin:10px auto 0;border:0;border-radius:12px;padding:10px 18px;background:var(--accent);color:#fff;font-size:13px;font-weight:bold;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.12)}
+.settings-toggle[hidden]{display:none !important}
+.action{border:0;border-radius:13px;padding:11px 14px;font-size:14px;font-weight:bold;cursor:pointer}
+.primary{background:var(--accent);color:#fff}
+.secondary{background:var(--secondary-bg);color:var(--secondary-ink)}
+footer{text-align:center;font-size:12px;color:var(--muted);margin-top:18px}
+
+.stats-panel{background:var(--card-alpha);border:1px solid var(--line);border-radius:20px;padding:14px;margin-top:16px}
+.stats-list{display:grid;gap:8px;margin-top:12px}
+.stat-row{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:9px;font-size:14px}
+.stat-bar{height:9px;background:var(--secondary-bg);border-radius:99px;overflow:hidden;margin-top:4px}
+.stat-fill{height:100%;background:var(--accent);border-radius:99px}
+.stats-note{font-size:12px;color:var(--muted);line-height:1.5;margin:10px 0 0}
+.stats-days{font-size:13px;line-height:1.8;margin-top:12px;white-space:pre-line}
+.stats-actions{display:flex;justify-content:flex-end;margin-top:10px}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="top-controls">
+    <div class="lang-switch">
+      <button class="lang-btn" id="langJa" type="button">日本語</button>
+      <button class="lang-btn" id="langEn" type="button">English</button>
+      <button class="lang-btn" id="langKo" type="button">한국어</button>
+      <button class="lang-btn" id="langZh" type="button">中文</button>
+    </div>
+    <button class="toggle-btn" id="bigTextToggle" type="button">🔤 おおきな文字：オン</button>
+    <button class="toggle-btn" id="soundToggle" type="button">🔊 おと：オン</button>
+    <button class="toggle-btn" id="showerToggle" type="button">🌧️ 絵文字シャワー：オン</button>
+  </div>
+  <h1 id="t-title">えもじボード ✨</h1>
+  <p class="sub" id="t-subtitle">ボタンを押すと、絵文字と大きな文字が表示されるよ</p>
+</header>
+
+<section class="display" aria-live="polite">
+  <div class="combo-badge" id="comboBadge">🔥 2連打！</div>
+  <div class="big-emoji" id="bigEmoji">🌈</div>
+  <div class="big-label" id="bigLabel">こんにちは！</div>
+  <div class="hint" id="hint">好きなボタンをタップ！</div>
+</section>
+
+<section class="grid" id="buttons" aria-label="絵文字ボタン"></section>
+
+<button class="settings-toggle" id="openSettings" type="button">🎨 絵文字・文字・背景を設定する</button>
+
+<section class="panel" id="settingsPanel" hidden>
+  <div class="panel-head">
+    <div>
+      <h2 id="t-settingsTitle">🎨 ボタンと背景をカスタマイズ</h2>
+      <p class="small" id="t-settingsSub">リストから好きな絵文字とやさしい言葉を選んでね</p>
+    </div>
+  </div>
+  
+  <div class="theme-section">
+    <div class="custom-color-row">
+      <label for="customBgPicker" id="t-customColorLabel">🖌️ 好きな背景色を自由に選ぶ：</label>
+      <input type="color" id="customBgPicker" value="#f7f5ff">
+      <button class="lang-btn" id="applyCustomColor" type="button">この色にする</button>
+      <button class="lang-btn" id="resetDefaultColor" type="button">標準色に戻す</button>
+    </div>
+  </div>
+
+  <div class="edit-grid" id="editGrid"></div>
+  <div class="actions">
+    <button class="action primary" id="save" type="button">保存する</button>
+    <button class="action secondary" id="reset" type="button">初期設定に戻す</button>
+    <button class="action secondary" id="hide" type="button">設定を閉じる</button>
+  </div>
+</section>
+
+<section class="stats-panel" aria-live="polite">
+  <div class="panel-head">
+    <div>
+      <h2 id="t-statsTitle">📊 絵文字の使用記録</h2>
+      <p class="small" id="t-statsSub">押した絵文字を自動で数えるよ</p>
+    </div>
+  </div>
+  <div id="todayStats"></div>
+  <div id="weekStats"></div>
+  <p class="stats-note" id="t-statsNote">記録はこの端末のブラウザ内に保存されます。絵文字の回数は気持ちを決めつけるものではなく、自分の振り返りのヒントとして使ってね。</p>
+  <div class="stats-actions"><button class="action secondary" id="clearStats" type="button">記録を消す</button></div>
+</section>
+
+<footer id="t-footer">設定はこの端末のブラウザに保存されます</footer>
+</main>
+
+<script>
+(function() {
+  const STORAGE_EMOJIS = "emoji-board-wl-emojis-v1";
+  const STORAGE_WORDS = "emoji-board-wl-words-v1";
+  const STORAGE_HISTORY = "emoji-board-wl-history-v1";
+  const STORAGE_CUSTOM_COLOR = "emoji-board-wl-color-v1";
+  const STORAGE_SOUND = "emoji-board-wl-sound-v1";
+  const STORAGE_SHOWER = "emoji-board-wl-shower-v1";
+  const STORAGE_BIGTEXT = "emoji-board-wl-bigtext-v1";
+  const STORAGE_LANG = "emoji-board-wl-lang-v1";
+
+  // ホワイトリスト：許可された絵文字一覧
+  const allowedEmojis = [
+    "😀", "😄", "🥹", "😍", "😎", "😭", "😴", "🤔",
+    "👍", "🙏", "🫶", "👏", "🙌", "🤝", "👋", "✌️",
+    "❤️", "🩷", "💛", "🩵", "✨", "🌈", "🌸", "🌟",
+    "🍵", "💧", "🍚", "🍜", "🍞", "🍎", "🎂", "🍫",
+    "🚽", "🛏️", "💊", "🩹", "😣", "🤒", "🥶", "🥵",
+    "🐶", "🐱", "🐰", "🐼", "🐻", "🐧", "🎉", "💯"
+  ];
+
+  // ホワイトリスト：許可された言葉・フレーズ一覧（自由入力なし・選択式）
+  const allowedWords = [
+    "ありがとう",
+    "うれしい",
+    "だいじょうぶ",
+    "こんにちは",
+    "おはよう",
+    "おやすみ",
+    "さようなら",
+    "おねがいします",
+    "ごめんなさい",
+    "いいよ・賛成！",
+    "ちょっと待ってね",
+    "わからない",
+    "教えてほしい",
+    "助けてください",
+    "お茶ください",
+    "お水ください",
+    "おなかすいた",
+    "おいしい！",
+    "トイレ",
+    "休憩したい",
+    "眠いです",
+    "つらい・痛い",
+    "しんどいです",
+    "寒い",
+    "暑い",
+    "たのしい！",
+    "すごい！",
+    "だいすき",
+    "がんばろう！",
+    "お疲れさま",
+    "おめでとう！",
+    "（文字なし）"
+  ];
+
+  const i18n = {
+    ja: {
+      title: "えもじボード ✨",
+      subtitle: "ボタンを押すと、絵文字と大きな文字が表示されるよ",
+      bigTextOn: "🔤 おおきな文字：オン",
+      bigTextOff: "🔤 おおきな文字：オフ",
+      soundOn: "🔊 おと：オン",
+      soundOff: "🔇 おと：オフ",
+      showerOn: "🌧️ 絵文字シャワー：オン",
+      showerOff: "🚫 絵文字シャワー：オフ",
+      comboText: function(n) { return "🔥 " + n + "連打！"; },
+      hintDefault: "好きなボタンをタップ！",
+      hintSelected: function(n) { return "ボタン " + n; },
+      openSettings: "🎨 絵文字・文字・背景を設定する",
+      statsTitle: "📊 絵文字の使用記録",
+      statsSub: "押した絵文字を自動で数えるよ",
+      statsNote: "記録はこの端末のブラウザ内に保存されます。絵文字の回数は気持ちを決めつけるものではなく、自分の振り返りのヒントとして使ってね。",
+      clearStats: "記録を消す",
+      clearConfirm: "これまでの使用記録をすべて消しますか？",
+      todayCount: function(c) { return "<strong>今日の使用回数：" + c + "回</strong>"; },
+      todayEmpty: '<p class="small">今日はまだ記録がありません。絵文字ボタンを押すと、ここに表示されるよ。</p>',
+      times: "回",
+      weekTitle: "直近7日間の記録",
+      totalStats: function(total, topEmoji, topCount) { return "これまでの合計：" + total + "回" + (topEmoji ? (" ／ 最も多い絵文字：" + topEmoji + "（" + topCount + "回）") : ""); },
+      settingsTitle: "🎨 ボタンと背景をカスタマイズ",
+      settingsSub: "リストから好きな絵文字とやさしい言葉を選んでね",
+      customColorLabel: "🖌️ 好きな背景色を自由に選ぶ：",
+      applyColor: "この色にする",
+      resetDefaultColor: "標準色に戻す",
+      save: "保存する",
+      saved: "保存しました ✓",
+      reset: "初期設定に戻す",
+      hide: "設定を閉じる",
+      footer: "設定はこの端末のブラウザに保存されます",
+      btnLabel: function(i, emoji, word) { return "ボタン" + i + " " + emoji + " " + word; },
+      editEmojiLabel: function(i) { return "ボタン" + i + "の絵文字"; },
+      editWordLabel: function(i) { return "ボタン" + i + "の言葉"; }
+    },
+    en: {
+      title: "Emoji Board ✨",
+      subtitle: "Tap a button to enlarge the emoji & word!",
+      bigTextOn: "🔤 Big Text: ON",
+      bigTextOff: "🔤 Big Text: OFF",
+      soundOn: "🔊 Sound: ON",
+      soundOff: "🔇 Sound: OFF",
+      showerOn: "🌧️ Emoji Rain: ON",
+      showerOff: "🚫 Emoji Rain: OFF",
+      comboText: function(n) { return "🔥 " + n + "x COMBO!"; },
+      hintDefault: "Tap any button!",
+      hintSelected: function(n) { return "Button " + n; },
+      openSettings: "🎨 Customize Emojis, Text & Background",
+      statsTitle: "📊 Usage Stats",
+      statsSub: "Automatically tracks your emoji taps",
+      statsNote: "Data is saved locally in your browser. Use this history as a gentle reflection tool for your day.",
+      clearStats: "Clear History",
+      clearConfirm: "Are you sure you want to clear all history?",
+      todayCount: function(c) { return "<strong>Today's total: " + c + " time(s)</strong>"; },
+      todayEmpty: '<p class="small">No records today yet. Tap a button to start tracking!</p>',
+      times: "",
+      weekTitle: "Past 7 Days",
+      totalStats: function(total, topEmoji, topCount) { return "Total: " + total + (topEmoji ? (" / Top emoji: " + topEmoji + " (" + topCount + " times)") : ""); },
+      settingsTitle: "🎨 Customize Buttons & Background",
+      settingsSub: "Choose an emoji and a kind phrase from the list",
+      customColorLabel: "🖌️ Custom background color:",
+      applyColor: "Apply Color",
+      resetDefaultColor: "Default Color",
+      save: "Save",
+      saved: "Saved! ✓",
+      reset: "Reset to Default",
+      hide: "Close Settings",
+      footer: "Settings are saved in your browser",
+      btnLabel: function(i, emoji, word) { return "Button " + i + " " + emoji + " " + word; },
+      editEmojiLabel: function(i) { return "Button " + i + " emoji"; },
+      editWordLabel: function(i) { return "Button " + i + " word"; }
+    },
+    ko: {
+      title: "이모지 보드 ✨",
+      subtitle: "버튼을 누르면 이모지와 큰 글씨가 표시돼요",
+      bigTextOn: "🔤 큰 글씨: 켜짐",
+      bigTextOff: "🔤 큰 글씨: 꺼짐",
+      soundOn: "🔊 소리: 켜짐",
+      soundOff: "🔇 소리: 꺼짐",
+      showerOn: "🌧️ 이모지 샤워: 켜짐",
+      showerOff: "🚫 이모지 샤워: 꺼짐",
+      comboText: function(n) { return "🔥 " + n + "연타!"; },
+      hintDefault: "원하는 버튼을 터치하세요!",
+      hintSelected: function(n) { return "버튼 " + n; },
+      openSettings: "🎨 이모지・글씨・배경 설정",
+      statsTitle: "📊 이모지 사용 기록",
+      statsSub: "눌렀던 이모지를 자동으로 카운트해요",
+      statsNote: "기록은 이 기기의 브라우저에 저장됩니다.",
+      clearStats: "기록 삭제",
+      clearConfirm: "지금까지의 사용 기록을 모두 삭제하시겠습니까?",
+      todayCount: function(c) { return "<strong>오늘 사용 횟수: " + c + "회</strong>"; },
+      todayEmpty: '<p class="small">오늘은 아직 기록이 없습니다.</p>',
+      times: "회",
+      weekTitle: "최근 7일간의 기록",
+      totalStats: function(total, topEmoji, topCount) { return "지금까지의 총합: " + total + "회" + (topEmoji ? (" / 가장 많은 이모지: " + topEmoji + " (" + topCount + "회)") : ""); },
+      settingsTitle: "🎨 버튼 및 배경 사용자 지정",
+      settingsSub: "목록에서 좋아하는 이모지와 단어를 선택하세요",
+      customColorLabel: "🖌️ 원하는 배경색 직접 선택:",
+      applyColor: "적용",
+      resetDefaultColor: "기본 색상",
+      save: "저장하기",
+      saved: "저장되었습니다 ✓",
+      reset: "초기 설정으로 복원",
+      hide: "설정 닫기",
+      footer: "설정은 이 기기의 브라우저에 저장됩니다",
+      btnLabel: function(i, emoji, word) { return "버튼" + i + " " + emoji + " " + word; },
+      editEmojiLabel: function(i) { return "버튼" + i + " 이모지"; },
+      editWordLabel: function(i) { return "버튼" + i + " 단어"; }
+    },
+    zh: {
+      title: "表情符号板 ✨",
+      subtitle: "点击按钮放大显示表情符号和大字",
+      bigTextOn: "🔤 大字显示：开启",
+      bigTextOff: "🔤 大字显示：关闭",
+      soundOn: "🔊 声音：开启",
+      soundOff: "🔇 声音：关闭",
+      showerOn: "🌧️ 表情雨：开启",
+      showerOff: "🚫 表情雨：关闭",
+      comboText: function(n) { return "🔥 " + n + "连击！"; },
+      hintDefault: "点击任意按钮！",
+      hintSelected: function(n) { return "按钮 " + n; },
+      openSettings: "🎨 自定义表情・文字与背景",
+      statsTitle: "📊 表情符号使用记录",
+      statsSub: "自动统计点按的表情符号",
+      statsNote: "记录保存在本设备的浏览器中。",
+      clearStats: "清除记录",
+      clearConfirm: "确定要清除所有使用记录吗？",
+      todayCount: function(c) { return "<strong>今日使用次数：" + c + "次</strong>"; },
+      todayEmpty: '<p class="small">今天还没有记录。</p>',
+      times: "次",
+      weekTitle: "最近7天记录",
+      totalStats: function(total, topEmoji, topCount) { return "累计使用：" + total + "次" + (topEmoji ? (" / 最常用表情：" + topEmoji + "（" + topCount + "次）") : ""); },
+      settingsTitle: "🎨 自定义按钮和背景",
+      settingsSub: "从列表中选择喜欢的表情和友善词语",
+      customColorLabel: "🖌️ 自由选择背景颜色：",
+      applyColor: "应用颜色",
+      resetDefaultColor: "恢复默认颜色",
+      save: "保存",
+      saved: "已保存 ✓",
+      reset: "恢复默认设置",
+      hide: "关闭设置",
+      footer: "设置保存在本设备的浏览器中",
+      btnLabel: function(i, emoji, word) { return "按钮" + i + " " + emoji + " " + word; },
+      editEmojiLabel: function(i) { return "按钮" + i + " 表情"; },
+      editWordLabel: function(i) { return "按钮" + i + " 词语"; }
+    }
+  };
+
+  const defaultEmojis = ["😀", "🙏", "👍", "🍵", "🚽", "😣", "❤️", "✨"];
+  const defaultWords = ["うれしい", "ありがとう", "だいじょうぶ", "お茶ください", "トイレ", "つらい・痛い", "だいすき", "すごい！"];
+
+  function getValidEmoji(val, fallback) {
+    return allowedEmojis.indexOf(val) !== -1 ? val : fallback;
+  }
+
+  function getValidWord(val, fallback) {
+    return allowedWords.indexOf(val) !== -1 ? val : fallback;
+  }
+
+  let emojis = defaultEmojis.slice();
+  let words = defaultWords.slice();
+  let draftEmojis = defaultEmojis.slice();
+  let draftWords = defaultWords.slice();
+  let selected = -1;
+  let currentLang = "ja";
+  let isSoundEnabled = true;
+  let isShowerEnabled = true;
+  let isBigTextEnabled = true;
+  let usageHistory = [];
+
+  try {
+    const savedLang = localStorage.getItem(STORAGE_LANG);
+    if (savedLang && i18n[savedLang]) currentLang = savedLang;
+
+    const savedEmojis = JSON.parse(localStorage.getItem(STORAGE_EMOJIS));
+    if (Array.isArray(savedEmojis) && savedEmojis.length === 8) {
+      emojis = savedEmojis.map(function(item, idx) {
+        return getValidEmoji(item, defaultEmojis[idx]);
+      });
+    }
+
+    const savedWords = JSON.parse(localStorage.getItem(STORAGE_WORDS));
+    if (Array.isArray(savedWords) && savedWords.length === 8) {
+      words = savedWords.map(function(item, idx) {
+        return getValidWord(item, defaultWords[idx]);
+      });
+    }
+
+    const savedHistory = JSON.parse(localStorage.getItem(STORAGE_HISTORY));
+    if (Array.isArray(savedHistory)) usageHistory = savedHistory;
+
+    if (localStorage.getItem(STORAGE_SOUND) === "false") isSoundEnabled = false;
+    if (localStorage.getItem(STORAGE_SHOWER) === "false") isShowerEnabled = false;
+    if (localStorage.getItem(STORAGE_BIGTEXT) === "false") isBigTextEnabled = false;
+  } catch (e) {
+    emojis = defaultEmojis.slice();
+    words = defaultWords.slice();
+  }
+
+  draftEmojis = emojis.slice();
+  draftWords = words.slice();
+
+  const buttonsEl = document.getElementById("buttons");
+  const editGridEl = document.getElementById("editGrid");
+  const bigEl = document.getElementById("bigEmoji");
+  const bigLabelEl = document.getElementById("bigLabel");
+  const hintEl = document.getElementById("hint");
+  const comboBadgeEl = document.getElementById("comboBadge");
+
+  function applyBackgroundColor(customHex) {
+    const root = document.documentElement;
+    if (customHex && /^#[0-9A-Fa-f]{6}$/.test(customHex)) {
+      const r = parseInt(customHex.substr(1, 2), 16);
+      const g = parseInt(customHex.substr(3, 2), 16);
+      const b = parseInt(customHex.substr(5, 2), 16);
+      const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+      const isDark = brightness < 128;
+
+      root.style.setProperty("--bg", customHex);
+      root.style.setProperty("--bg-top", customHex);
+      root.style.setProperty("--ink", isDark ? "#f4f5f8" : "#222230");
+      root.style.setProperty("--muted", isDark ? "#a5a8b8" : "#66667a");
+      root.style.setProperty("--accent", isDark ? "#8b7ff5" : "#5e50d6");
+      root.style.setProperty("--card", isDark ? "rgba(30,32,45,0.92)" : "rgba(255,255,255,0.94)");
+      root.style.setProperty("--card-alpha", isDark ? "rgba(30,32,45,0.85)" : "rgba(255,255,255,0.85)");
+      root.style.setProperty("--line", isDark ? "rgba(255,255,255,0.18)" : "rgba(0,0,0,0.14)");
+      root.style.setProperty("--selected-bg", isDark ? "rgba(139,127,245,0.28)" : "rgba(94,80,214,0.16)");
+      root.style.setProperty("--secondary-bg", isDark ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.07)");
+      root.style.setProperty("--secondary-ink", isDark ? "#e0e2ec" : "#3a3a4d");
+      root.style.setProperty("--input-bg", isDark ? "rgba(20,22,32,0.75)" : "rgba(255,255,255,0.7)");
+      try {
+        localStorage.setItem(STORAGE_CUSTOM_COLOR, customHex);
+      } catch (e) {}
+    } else {
+      root.style.setProperty("--bg", "#f7f5ff");
+      root.style.setProperty("--bg-top", "#ebe7ff");
+      root.style.setProperty("--ink", "#25223a");
+      root.style.setProperty("--muted", "#77738e");
+      root.style.setProperty("--accent", "#7465e8");
+      root.style.setProperty("--card", "#ffffff");
+      root.style.setProperty("--card-alpha", "rgba(255,255,255,.85)");
+      root.style.setProperty("--line", "#e8e4fa");
+      root.style.setProperty("--selected-bg", "#eeebff");
+      root.style.setProperty("--secondary-bg", "#efedfa");
+      root.style.setProperty("--secondary-ink", "#4d4676");
+      root.style.setProperty("--input-bg", "#faf9ff");
+      document.getElementById("customBgPicker").value = "#f7f5ff";
+      try {
+        localStorage.removeItem(STORAGE_CUSTOM_COLOR);
+      } catch (e) {}
+    }
+  }
+
+  let audioCtx = null;
+  function playTapSound(combo) {
+    if (!isSoundEnabled) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      const pitchBoost = Math.min((combo || 1) * 18, 450);
+      osc.frequency.setValueAtTime(520 + pitchBoost, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(780 + pitchBoost, audioCtx.currentTime + 0.08);
+      gain.gain.setValueAtTime(0.22, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.08);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.08);
+    } catch (e) {}
+  }
+
+  function speakText(text) {
+    if (!isSoundEnabled) return;
+    if (!("speechSynthesis" in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const uttr = new SpeechSynthesisUtterance(text);
+      uttr.lang = currentLang === "ja" ? "ja-JP" : (currentLang === "en" ? "en-US" : (currentLang === "ko" ? "ko-KR" : "zh-CN"));
+      uttr.rate = 0.9;
+      window.speechSynthesis.speak(uttr);
+    } catch (e) {}
+  }
+
+  function spawnFallingEmojis(emoji, count) {
+    if (!isShowerEnabled) return;
+    const maxSpawn = Math.min(count, 10);
+    for (let i = 0; i < maxSpawn; i++) {
+      const el = document.createElement("div");
+      el.className = "falling-emoji";
+      el.textContent = emoji;
+      el.style.left = (Math.random() * 92 + 3) + "vw";
+      el.style.fontSize = (Math.floor(Math.random() * 24) + 22) + "px";
+      const duration = (Math.random() * 1.3 + 1.3).toFixed(2);
+      el.style.animationDuration = duration + "s";
+      document.body.appendChild(el);
+      setTimeout(function() {
+        if (el.parentNode) el.parentNode.removeChild(el);
+      }, (parseFloat(duration) + 0.2) * 1000);
+    }
+  }
+
+  function todayKey() {
+    const d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+
+  function recordUse(emoji) {
+    usageHistory.push({ emoji: emoji, date: todayKey(), time: Date.now() });
+    if (usageHistory.length > 3000) usageHistory = usageHistory.slice(-3000);
+    try { localStorage.setItem(STORAGE_HISTORY, JSON.stringify(usageHistory)); } catch (e) {}
+    renderStats();
+  }
+
+  function countByEmoji(items) {
+    const counts = {};
+    items.forEach(function(item) { counts[item.emoji] = (counts[item.emoji] || 0) + 1; });
+    return Object.entries(counts).sort(function(a, b) { return b[1] - a[1]; });
+  }
+
+  function renderStats() {
+    const t = i18n[currentLang];
+    const today = todayKey();
+    const todayItems = usageHistory.filter(function(x) { return x.date === today; });
+    const todayCounts = countByEmoji(todayItems);
+    const totalCounts = countByEmoji(usageHistory);
+    const todayBox = document.getElementById("todayStats");
+    const weekBox = document.getElementById("weekStats");
+
+    todayBox.innerHTML = t.todayCount(todayItems.length);
+    if (!todayCounts.length) {
+      todayBox.innerHTML += t.todayEmpty;
+    } else {
+      const list = document.createElement("div");
+      list.className = "stats-list";
+      todayCounts.forEach(function(entry) {
+        const emoji = entry[0], count = entry[1];
+        const row = document.createElement("div");
+        row.className = "stat-row";
+        const icon = document.createElement("span");
+        icon.style.fontSize = "24px";
+        icon.textContent = emoji;
+        const middle = document.createElement("div");
+        const label = document.createElement("div");
+        label.textContent = count + t.times;
+        const bar = document.createElement("div");
+        bar.className = "stat-bar";
+        const fill = document.createElement("div");
+        fill.className = "stat-fill";
+        fill.style.width = (count / todayCounts[0][1] * 100) + "%";
+        bar.append(fill);
+        middle.append(label, bar);
+        const number = document.createElement("strong");
+        number.textContent = Math.round(count / todayItems.length * 100) + "%";
+        row.append(icon, middle, number);
+        list.append(row);
+      });
+      todayBox.append(list);
+    }
+
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const key = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+      const n = usageHistory.filter(function(x) { return x.date === key; }).length;
+      days.push(key.slice(5).replace("-", "/") + " : " + n);
+    }
+    weekBox.innerHTML = '<div class="stats-days"><strong>' + t.weekTitle + '</strong>\n' + days.join("\n") + '</div>';
+    const topE = totalCounts.length ? totalCounts[0][0] : null;
+    const topC = totalCounts.length ? totalCounts[0][1] : 0;
+    const all = document.createElement("p");
+    all.className = "small";
+    all.textContent = t.totalStats(usageHistory.length, topE, topC);
+    weekBox.append(all);
+  }
+
+  let lastTapIndex = -1;
+  let lastTapTime = 0;
+  let comboCount = 0;
+  let comboTimer = null;
+
+  function getDisplayWord(word) {
+    return (word && word !== "（文字なし）") ? word : "";
+  }
+
+  function updateDisplayArea() {
+    const t = i18n[currentLang];
+    if (selected >= 0) {
+      const targetEmoji = getValidEmoji(emojis[selected], defaultEmojis[selected]);
+      const targetWord = getDisplayWord(getValidWord(words[selected], defaultWords[selected]));
+      bigEl.textContent = targetEmoji;
+      if (isBigTextEnabled && targetWord !== "") {
+        bigLabelEl.textContent = targetWord;
+        bigLabelEl.hidden = false;
+      } else {
+        bigLabelEl.hidden = true;
+      }
+      hintEl.textContent = t.hintSelected(selected + 1);
+    } else {
+      bigEl.textContent = "🌈";
+      if (isBigTextEnabled) {
+        bigLabelEl.textContent = "こんにちは！";
+        bigLabelEl.hidden = false;
+      } else {
+        bigLabelEl.hidden = true;
+      }
+      hintEl.textContent = t.hintDefault;
+    }
+  }
+
+  function renderButtons() {
+    const t = i18n[currentLang];
+    buttonsEl.innerHTML = "";
+    buttonsEl.classList.toggle("compact-mode", !isBigTextEnabled);
+
+    emojis.forEach(function(emoji, i) {
+      const safeEmoji = getValidEmoji(emoji, defaultEmojis[i]);
+      const safeWord = getDisplayWord(getValidWord(words[i], defaultWords[i]));
+      const b = document.createElement("button");
+      b.className = "emoji-btn" + (selected === i ? " selected" : "");
+      b.type = "button";
+      b.setAttribute("aria-label", t.btnLabel(i + 1, safeEmoji, safeWord));
+
+      const e = document.createElement("span");
+      e.className = "emoji";
+      e.textContent = safeEmoji;
+      b.append(e);
+
+      if (isBigTextEnabled && safeWord !== "") {
+        const w = document.createElement("span");
+        w.className = "btn-word";
+        w.textContent = safeWord;
+        b.append(w);
+      } else {
+        const n = document.createElement("span");
+        n.className = "num";
+        n.textContent = "BUTTON " + (i + 1);
+        b.append(n);
+      }
+
+      b.addEventListener("click", function() {
+        const now = Date.now();
+        const targetEmoji = getValidEmoji(emojis[i], defaultEmojis[i]);
+        const targetWord = getDisplayWord(getValidWord(words[i], defaultWords[i]));
+
+        if (lastTapIndex === i && (now - lastTapTime) < 800) {
+          comboCount++;
+        } else {
+          comboCount = 1;
+        }
+        lastTapIndex = i;
+        lastTapTime = now;
+
+        if (comboCount >= 2 && isShowerEnabled) {
+          comboBadgeEl.textContent = t.comboText(comboCount);
+          comboBadgeEl.classList.add("show");
+          clearTimeout(comboTimer);
+          comboTimer = setTimeout(function() {
+            comboBadgeEl.classList.remove("show");
+            comboCount = 0;
+          }, 1100);
+          const rainAmount = comboCount >= 10 ? 8 : (comboCount >= 5 ? 5 : 3);
+          spawnFallingEmojis(targetEmoji, rainAmount);
+        } else if (isShowerEnabled) {
+          spawnFallingEmojis(targetEmoji, 1);
+        }
+
+        bigEl.classList.remove("pop");
+        void bigEl.offsetWidth;
+        bigEl.classList.add("pop");
+        setTimeout(function() { bigEl.classList.remove("pop"); }, 100);
+
+        selected = i;
+        updateDisplayArea();
+        playTapSound(comboCount);
+
+        if (comboCount === 1 || comboCount % 5 === 0) {
+          const speechTarget = (isBigTextEnabled && targetWord !== "") ? targetWord : targetEmoji;
+          speakText(speechTarget);
+        }
+
+        recordUse(targetEmoji);
+        renderButtons();
+      });
+      buttonsEl.append(b);
+    });
+  }
+
+  function renderEditors() {
+    const t = i18n[currentLang];
+    editGridEl.innerHTML = "";
+
+    draftEmojis.forEach(function(emoji, i) {
+      const row = document.createElement("div");
+      row.className = "edit-row";
+
+      const label = document.createElement("label");
+      label.textContent = i + 1;
+
+      const emojiSelect = document.createElement("select");
+      emojiSelect.className = "select-emoji";
+      emojiSelect.setAttribute("aria-label", t.editEmojiLabel(i + 1));
+      allowedEmojis.forEach(function(em) {
+        const opt = document.createElement("option");
+        opt.value = em;
+        opt.textContent = em;
+        if (em === emoji) opt.selected = true;
+        emojiSelect.append(opt);
+      });
+
+      const wordSelect = document.createElement("select");
+      wordSelect.className = "select-word";
+      wordSelect.setAttribute("aria-label", t.editWordLabel(i + 1));
+      allowedWords.forEach(function(wd) {
+        const opt = document.createElement("option");
+        opt.value = wd;
+        opt.textContent = wd;
+        if (wd === draftWords[i]) opt.selected = true;
+        wordSelect.append(opt);
+      });
+
+      emojiSelect.addEventListener("change", function() {
+        draftEmojis[i] = getValidEmoji(emojiSelect.value, defaultEmojis[i]);
+      });
+
+      wordSelect.addEventListener("change", function() {
+        draftWords[i] = getValidWord(wordSelect.value, defaultWords[i]);
+      });
+
+      row.append(label, emojiSelect, wordSelect);
+      editGridEl.append(row);
+    });
+  }
+
+  function updateToggleButtonsUI() {
+    const t = i18n[currentLang];
+    const btBtn = document.getElementById("bigTextToggle");
+    btBtn.textContent = isBigTextEnabled ? t.bigTextOn : t.bigTextOff;
+    btBtn.classList.toggle("off", !isBigTextEnabled);
+
+    const sBtn = document.getElementById("soundToggle");
+    sBtn.textContent = isSoundEnabled ? t.soundOn : t.soundOff;
+    sBtn.classList.toggle("off", !isSoundEnabled);
+
+    const shBtn = document.getElementById("showerToggle");
+    shBtn.textContent = isShowerEnabled ? t.showerOn : t.showerOff;
+    shBtn.classList.toggle("off", !isShowerEnabled);
+  }
+
+  function setLanguage(lang) {
+    currentLang = lang;
+    document.documentElement.lang = lang;
+    try { localStorage.setItem(STORAGE_LANG, lang); } catch (e) {}
+
+    document.getElementById("langJa").classList.toggle("active", lang === "ja");
+    document.getElementById("langEn").classList.toggle("active", lang === "en");
+    document.getElementById("langKo").classList.toggle("active", lang === "ko");
+    document.getElementById("langZh").classList.toggle("active", lang === "zh");
+
+    const t = i18n[lang];
+    document.getElementById("t-title").textContent = t.title;
+    document.getElementById("t-subtitle").textContent = t.subtitle;
+    updateToggleButtonsUI();
+    document.getElementById("openSettings").textContent = t.openSettings;
+    document.getElementById("t-statsTitle").textContent = t.statsTitle;
+    document.getElementById("t-statsSub").textContent = t.statsSub;
+    document.getElementById("t-statsNote").textContent = t.statsNote;
+    document.getElementById("clearStats").textContent = t.clearStats;
+    document.getElementById("t-settingsTitle").textContent = t.settingsTitle;
+    document.getElementById("t-settingsSub").textContent = t.settingsSub;
+    document.getElementById("t-customColorLabel").textContent = t.customColorLabel;
+    document.getElementById("applyCustomColor").textContent = t.applyColor;
+    document.getElementById("resetDefaultColor").textContent = t.resetDefaultColor;
+    document.getElementById("save").textContent = t.save;
+    document.getElementById("reset").textContent = t.reset;
+    document.getElementById("hide").textContent = t.hide;
+    document.getElementById("t-footer").textContent = t.footer;
+
+    updateDisplayArea();
+    renderButtons();
+    renderEditors();
+    renderStats();
+  }
+
+  document.getElementById("bigTextToggle").addEventListener("click", function() {
+    isBigTextEnabled = !isBigTextEnabled;
+    try { localStorage.setItem(STORAGE_BIGTEXT, isBigTextEnabled ? "true" : "false"); } catch (e) {}
+    updateToggleButtonsUI();
+    updateDisplayArea();
+    renderButtons();
+  });
+
+  document.getElementById("soundToggle").addEventListener("click", function() {
+    isSoundEnabled = !isSoundEnabled;
+    try { localStorage.setItem(STORAGE_SOUND, isSoundEnabled ? "true" : "false"); } catch (e) {}
+    if (!isSoundEnabled && "speechSynthesis" in window) {
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+    } else if (isSoundEnabled) {
+      playTapSound(1);
+    }
+    updateToggleButtonsUI();
+  });
+
+  document.getElementById("showerToggle").addEventListener("click", function() {
+    isShowerEnabled = !isShowerEnabled;
+    try { localStorage.setItem(STORAGE_SHOWER, isShowerEnabled ? "true" : "false"); } catch (e) {}
+    if (!isShowerEnabled) {
+      comboBadgeEl.classList.remove("show");
+      comboCount = 0;
+    } else {
+      spawnFallingEmojis("✨", 5);
+    }
+    updateToggleButtonsUI();
+  });
+
+  document.getElementById("applyCustomColor").addEventListener("click", function() {
+    applyBackgroundColor(document.getElementById("customBgPicker").value);
+  });
+
+  document.getElementById("customBgPicker").addEventListener("input", function(e) {
+    applyBackgroundColor(e.target.value);
+  });
+
+  document.getElementById("resetDefaultColor").addEventListener("click", function() {
+    applyBackgroundColor(null);
+  });
+
+  document.getElementById("langJa").addEventListener("click", function() { setLanguage("ja"); });
+  document.getElementById("langEn").addEventListener("click", function() { setLanguage("en"); });
+  document.getElementById("langKo").addEventListener("click", function() { setLanguage("ko"); });
+  document.getElementById("langZh").addEventListener("click", function() { setLanguage("zh"); });
+
+  document.getElementById("save").addEventListener("click", function() {
+    const t = i18n[currentLang];
+    emojis = draftEmojis.map(function(e, idx) { return getValidEmoji(e, defaultEmojis[idx]); });
+    words = draftWords.map(function(w, idx) { return getValidWord(w, defaultWords[idx]); });
+    try {
+      localStorage.setItem(STORAGE_EMOJIS, JSON.stringify(emojis));
+      localStorage.setItem(STORAGE_WORDS, JSON.stringify(words));
+    } catch (e) {}
+    updateDisplayArea();
+    renderButtons();
+    renderEditors();
+    const btn = document.getElementById("save");
+    btn.textContent = t.saved;
+    setTimeout(function() { btn.textContent = t.save; }, 1400);
+  });
+
+  document.getElementById("reset").addEventListener("click", function() {
+    emojis = defaultEmojis.slice();
+    words = defaultWords.slice();
+    draftEmojis = defaultEmojis.slice();
+    draftWords = defaultWords.slice();
+    selected = -1;
+    applyBackgroundColor(null);
+    try {
+      localStorage.removeItem(STORAGE_EMOJIS);
+      localStorage.removeItem(STORAGE_WORDS);
+    } catch (e) {}
+    updateDisplayArea();
+    renderButtons();
+    renderEditors();
+  });
+
+  const settingsPanelEl = document.getElementById("settingsPanel");
+  const openSettingsEl = document.getElementById("openSettings");
+  function setSettingsVisible(visible) {
+    if (visible) {
+      draftEmojis = emojis.slice();
+      draftWords = words.slice();
+      renderEditors();
+    }
+    settingsPanelEl.hidden = !visible;
+    openSettingsEl.hidden = visible;
+    if (visible) settingsPanelEl.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  document.getElementById("hide").addEventListener("click", function() { setSettingsVisible(false); });
+  openSettingsEl.addEventListener("click", function() { setSettingsVisible(true); });
+
+  document.getElementById("clearStats").addEventListener("click", function() {
+    const t = i18n[currentLang];
+    if (confirm(t.clearConfirm)) {
+      usageHistory = [];
+      try { localStorage.removeItem(STORAGE_HISTORY); } catch (e) {}
+      renderStats();
+    }
+  });
+
+  try {
+    const savedCustom = localStorage.getItem(STORAGE_CUSTOM_COLOR);
+    if (savedCustom && /^#[0-9A-Fa-f]{6}$/.test(savedCustom)) {
+      document.getElementById("customBgPicker").value = savedCustom;
+      applyBackgroundColor(savedCustom);
+    } else {
+      applyBackgroundColor(null);
+    }
+  } catch (e) {
+    applyBackgroundColor(null);
+  }
+
+  setLanguage(currentLang);
+})();
+</script>
+</body>
+</html>
